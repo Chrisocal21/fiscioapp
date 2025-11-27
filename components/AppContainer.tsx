@@ -4,6 +4,7 @@ import { useState } from 'react';
 import BillSplitter from './BillSplitter';
 import MyShareCalculator from './MyShareCalculator';
 import History from './History';
+import PWAInstaller from './PWAInstaller';
 
 type Mode = 'split' | 'myshare' | 'history';
 
@@ -12,6 +13,7 @@ export default function AppContainer() {
 
   return (
     <div className="min-h-screen">
+      <PWAInstaller />
       {/* Main Content */}
       <div className="pb-20">
         {mode === 'split' && <BillSplitter />}

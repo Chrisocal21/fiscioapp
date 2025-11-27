@@ -55,6 +55,18 @@ npm run dev
 
 3. Open [http://localhost:3000](http://localhost:3000) in your browser
 
+### 📱 Install as Home Screen App
+
+**Session** is a Progressive Web App! You can install it on any device:
+
+- **iOS**: Safari → Share → "Add to Home Screen"
+- **Android**: Chrome → Menu → "Install App" 
+- **Desktop**: Look for install icon (⊕) in address bar
+
+Works offline, launches like a native app, and keeps all your data private on your device.
+
+[See detailed installation instructions →](./PWA-INSTALL.md)
+
 ### Build for Production
 
 ```bash
