@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { calculateBill, formatCurrency, formatPercent } from '@/lib/calculations';
-import { saveSession } from '@/lib/storage';
+import { calculateBill, formatCurrency, formatPercent, triggerHaptic } from '@/lib/calculations';
+import { saveSession, saveDraft, getDraft, getCurrency, setCurrency, CURRENCY_SYMBOLS, type Currency } from '@/lib/storage';
 
 type RoundingDirection = 'up' | 'down' | 'nearest';
 
@@ -14,9 +14,37 @@ export default function BillSplitter() {
   const [tipPercent, setTipPercent] = useState<number>(18);
   const [roundingDirection, setRoundingDirection] = useState<RoundingDirection>('nearest');
   const [stealthMode, setStealthMode] = useState<boolean>(false);
+  const [currency, setCurrencyState] = useState<Currency>('USD');
+  const [showCurrencyMenu, setShowCurrencyMenu] = useState<boolean>(false);
 
   const numericSubtotal = parseFloat(subtotal) || 0;
   const calculation = calculateBill(numericSubtotal, tipPercent, numberOfPeople, roundingDirection);
+
+  // Load currency and draft on mount
+  useEffect(() => {
+    setCurrencyState(getCurrency());
+    const draft = getDraft();
+    if (draft && draft.mode === 'split') {
+      setSubtotal(draft.subtotal);
+      setNumberOfPeople(draft.numberOfPeople || 1);
+      setTipPercent(draft.tipPercent);
+    }
+  }, []);
+
+  // Auto-save draft
+  useEffect(() => {
+    if (subtotal) {
+      const timeoutId = setTimeout(() => {
+        saveDraft({
+          mode: 'split',
+          subtotal,
+          numberOfPeople,
+          tipPercent,
+        });
+      }, 1000);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [subtotal, numberOfPeople, tipPercent]);
 
   // Save to history when calculation changes (debounced)
   useEffect(() => {
@@ -44,14 +72,24 @@ export default function BillSplitter() {
   };
 
   const adjustPeople = (delta: number) => {
+    triggerHaptic('light');
     setNumberOfPeople(prev => Math.max(1, prev + delta));
   };
 
   const adjustTip = (delta: number) => {
+    triggerHaptic('light');
     setTipPercent(prev => Math.max(0, Math.min(100, prev + delta)));
   };
 
+  const handleCurrencyChange = (newCurrency: Currency) => {
+    triggerHaptic('medium');
+    setCurrency(newCurrency);
+    setCurrencyState(newCurrency);
+    setShowCurrencyMenu(false);
+  };
+
   const copyToClipboard = () => {
+    triggerHaptic('medium');
     const text = `Total: ${formatCurrency(calculation.total)} | Tip: ${formatPercent(calculation.tipPercent)} | ${calculation.numberOfPeople} ${calculation.numberOfPeople === 1 ? 'person' : 'people'} → ${formatCurrency(calculation.perPersonRounded)} each`;
     navigator.clipboard.writeText(text);
   };
@@ -64,13 +102,48 @@ export default function BillSplitter() {
           <h1 className="text-lg font-medium text-neutral-400">
             {stealthMode ? 'Session 1' : 'Split'}
           </h1>
-          <button
-            onClick={() => setStealthMode(!stealthMode)}
-            className="text-xs text-neutral-500 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors"
-            aria-label="Toggle stealth mode"
-          >
-            {stealthMode ? '👁️' : '🔒'}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Currency Selector */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  triggerHaptic('light');
+                  setShowCurrencyMenu(!showCurrencyMenu);
+                }}
+                className="text-sm text-neutral-400 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors font-medium"
+                aria-label="Change currency"
+              >
+                {CURRENCY_SYMBOLS[currency]}
+              </button>
+              {showCurrencyMenu && (
+                <div className="absolute right-0 top-full mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-lg py-1 z-10 min-w-[100px]">
+                  {(Object.keys(CURRENCY_SYMBOLS) as Currency[]).map((curr) => (
+                    <button
+                      key={curr}
+                      onClick={() => handleCurrencyChange(curr)}
+                      className={`w-full px-4 py-2 text-left text-sm transition-colors ${
+                        currency === curr
+                          ? 'bg-accent-600 text-white'
+                          : 'text-neutral-300 hover:bg-neutral-800'
+                      }`}
+                    >
+                      {CURRENCY_SYMBOLS[curr]} {curr}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              onClick={() => {
+                triggerHaptic('light');
+                setStealthMode(!stealthMode);
+              }}
+              className="text-xs text-neutral-500 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors"
+              aria-label="Toggle stealth mode"
+            >
+              {stealthMode ? '👁️' : '🔒'}
+            </button>
+          </div>
         </div>
 
         {/* Main Input Section */}
@@ -82,7 +155,7 @@ export default function BillSplitter() {
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-neutral-400">
-                $
+                {CURRENCY_SYMBOLS[currency]}
               </span>
               <input
                 type="text"
@@ -134,7 +207,10 @@ export default function BillSplitter() {
             {TIP_PRESETS.map((preset) => (
               <button
                 key={preset}
-                onClick={() => setTipPercent(preset)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTipPercent(preset);
+                }}
                 className={`py-3 px-2 rounded-lg font-medium transition-all ${
                   tipPercent === preset
                     ? 'bg-accent-500 text-white shadow-sm'
@@ -221,7 +297,10 @@ export default function BillSplitter() {
                 {(['down', 'nearest', 'up'] as const).map((direction) => (
                   <button
                     key={direction}
-                    onClick={() => setRoundingDirection(direction)}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setRoundingDirection(direction);
+                    }}
                     className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors ${
                       roundingDirection === direction
                         ? 'bg-accent-600 text-white'
@@ -250,6 +329,7 @@ export default function BillSplitter() {
           </button>
           <button
             onClick={() => {
+              triggerHaptic('medium');
               setSubtotal('');
               setNumberOfPeople(1);
               setTipPercent(18);

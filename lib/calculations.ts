@@ -191,3 +191,17 @@ export function formatCurrency(amount: number, currency: string = 'USD'): string
 export function formatPercent(percent: number): string {
   return `${percent.toFixed(1)}%`;
 }
+
+/**
+ * Trigger haptic feedback (mobile devices)
+ */
+export function triggerHaptic(style: 'light' | 'medium' | 'heavy' = 'light'): void {
+  if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+    const patterns = {
+      light: 10,
+      medium: 20,
+      heavy: 30,
+    };
+    navigator.vibrate(patterns[style]);
+  }
+}

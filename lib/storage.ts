@@ -132,3 +132,91 @@ function formatCurrency(amount: number): string {
     currency: 'USD',
   }).format(amount);
 }
+
+/**
+ * Currency preferences
+ */
+const CURRENCY_KEY = 'splitnote_currency';
+
+export type Currency = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CAD' | 'AUD';
+
+export const CURRENCY_SYMBOLS: Record<Currency, string> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  JPY: '¥',
+  CAD: 'CA$',
+  AUD: 'A$',
+};
+
+export function getCurrency(): Currency {
+  if (typeof window === 'undefined') return 'USD';
+  try {
+    const stored = localStorage.getItem(CURRENCY_KEY);
+    return (stored as Currency) || 'USD';
+  } catch {
+    return 'USD';
+  }
+}
+
+export function setCurrency(currency: Currency): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(CURRENCY_KEY, currency);
+  } catch (error) {
+    console.error('Error saving currency:', error);
+  }
+}
+
+/**
+ * Draft state for auto-save
+ */
+const DRAFT_KEY = 'splitnote_draft';
+
+export interface Draft {
+  mode: 'split' | 'myshare';
+  subtotal: string;
+  numberOfPeople?: number;
+  tipPercent: number;
+  taxRate?: number;
+  timestamp: number;
+}
+
+export function saveDraft(draft: Omit<Draft, 'timestamp'>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const draftWithTimestamp: Draft = {
+      ...draft,
+      timestamp: Date.now(),
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draftWithTimestamp));
+  } catch (error) {
+    console.error('Error saving draft:', error);
+  }
+}
+
+export function getDraft(): Draft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(DRAFT_KEY);
+    if (!stored) return null;
+    const draft = JSON.parse(stored) as Draft;
+    // Only return drafts from last 24 hours
+    if (Date.now() - draft.timestamp > 24 * 60 * 60 * 1000) {
+      clearDraft();
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch (error) {
+    console.error('Error clearing draft:', error);
+  }
+}

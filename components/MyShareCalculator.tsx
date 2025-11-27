@@ -1,16 +1,45 @@
 'use client';
 
-import { useState } from 'react';
-import { calculateMyShare, formatCurrency } from '@/lib/calculations';
+import { useState, useEffect } from 'react';
+import { calculateMyShare, formatCurrency, triggerHaptic } from '@/lib/calculations';
+import { saveDraft, getDraft, getCurrency, setCurrency, CURRENCY_SYMBOLS, type Currency } from '@/lib/storage';
 
 export default function MyShareCalculator() {
   const [mySubtotal, setMySubtotal] = useState<string>('');
   const [taxRate, setTaxRate] = useState<number>(8.5);
   const [tipPercent, setTipPercent] = useState<number>(18);
   const [stealthMode, setStealthMode] = useState<boolean>(false);
+  const [currency, setCurrencyState] = useState<Currency>('USD');
+  const [showCurrencyMenu, setShowCurrencyMenu] = useState<boolean>(false);
 
   const numericSubtotal = parseFloat(mySubtotal) || 0;
   const calculation = calculateMyShare(numericSubtotal, taxRate, tipPercent);
+
+  // Load currency and draft on mount
+  useEffect(() => {
+    setCurrencyState(getCurrency());
+    const draft = getDraft();
+    if (draft && draft.mode === 'myshare') {
+      setMySubtotal(draft.subtotal);
+      setTipPercent(draft.tipPercent);
+      if (draft.taxRate) setTaxRate(draft.taxRate);
+    }
+  }, []);
+
+  // Auto-save draft
+  useEffect(() => {
+    if (mySubtotal) {
+      const timeoutId = setTimeout(() => {
+        saveDraft({
+          mode: 'myshare',
+          subtotal: mySubtotal,
+          tipPercent,
+          taxRate,
+        });
+      }, 1000);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [mySubtotal, tipPercent, taxRate]);
 
   const handleSubtotalChange = (value: string) => {
     if (value === '' || /^\d*\.?\d{0,2}$/.test(value)) {
@@ -19,11 +48,20 @@ export default function MyShareCalculator() {
   };
 
   const adjustTax = (delta: number) => {
+    triggerHaptic('light');
     setTaxRate(prev => Math.max(0, Math.min(100, prev + delta)));
   };
 
   const adjustTip = (delta: number) => {
+    triggerHaptic('light');
     setTipPercent(prev => Math.max(0, Math.min(100, prev + delta)));
+  };
+
+  const handleCurrencyChange = (newCurrency: Currency) => {
+    triggerHaptic('medium');
+    setCurrency(newCurrency);
+    setCurrencyState(newCurrency);
+    setShowCurrencyMenu(false);
   };
 
   return (
@@ -34,12 +72,47 @@ export default function MyShareCalculator() {
           <h1 className="text-lg font-medium text-neutral-400">
             {stealthMode ? 'Session 1' : 'My Share'}
           </h1>
-          <button
-            onClick={() => setStealthMode(!stealthMode)}
-            className="text-xs text-neutral-500 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors"
-          >
-            {stealthMode ? '👁️' : '🔒'}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Currency Selector */}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  triggerHaptic('light');
+                  setShowCurrencyMenu(!showCurrencyMenu);
+                }}
+                className="text-sm text-neutral-400 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors font-medium"
+                aria-label="Change currency"
+              >
+                {CURRENCY_SYMBOLS[currency]}
+              </button>
+              {showCurrencyMenu && (
+                <div className="absolute right-0 top-full mt-2 bg-neutral-900 border border-neutral-800 rounded-lg shadow-lg py-1 z-10 min-w-[100px]">
+                  {(Object.keys(CURRENCY_SYMBOLS) as Currency[]).map((curr) => (
+                    <button
+                      key={curr}
+                      onClick={() => handleCurrencyChange(curr)}
+                      className={`w-full px-4 py-2 text-left text-sm transition-colors ${
+                        currency === curr
+                          ? 'bg-accent-600 text-white'
+                          : 'text-neutral-300 hover:bg-neutral-800'
+                      }`}
+                    >
+                      {CURRENCY_SYMBOLS[curr]} {curr}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              onClick={() => {
+                triggerHaptic('light');
+                setStealthMode(!stealthMode);
+              }}
+              className="text-xs text-neutral-500 hover:text-neutral-300 px-3 py-1.5 rounded-md hover:bg-neutral-900 transition-colors"
+            >
+              {stealthMode ? '👁️' : '🔒'}
+            </button>
+          </div>
         </div>
 
         {/* Input Section */}
@@ -51,7 +124,7 @@ export default function MyShareCalculator() {
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl text-neutral-400">
-                $
+                {CURRENCY_SYMBOLS[currency]}
               </span>
               <input
                 type="text"
@@ -170,6 +243,7 @@ export default function MyShareCalculator() {
         <div className="flex gap-3">
           <button
             onClick={() => {
+              triggerHaptic('medium');
               const text = `My share: ${formatCurrency(calculation.myTotal)} (Subtotal: ${formatCurrency(calculation.mySubtotal)} + Tax: ${formatCurrency(calculation.myTax)} + Tip: ${formatCurrency(calculation.myTip)})`;
               navigator.clipboard.writeText(text);
             }}
@@ -180,6 +254,7 @@ export default function MyShareCalculator() {
           </button>
           <button
             onClick={() => {
+              triggerHaptic('medium');
               setMySubtotal('');
               setTaxRate(8.5);
               setTipPercent(18);
